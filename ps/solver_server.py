@@ -2992,7 +2992,7 @@ async def index():
                 <div class="section-title">Settings</div>
                 <div class="section">
                     <div class="grid">
-                        <div><label>Solver Type</label><select id="solver_type" name="solver_type"><option value="astrometry">Astrometry.net</option><option value="astap">ASTAP</option></select></div>
+                        <div><label>Solver Type</label><select id="solver_type" name="solver_type"><option value="astrometry">Astrometry.net</option><option value="astap">ASTAP</option><option value="asterion">Asterion (7531)</option></select></div>
                         <div><label>Downsample</label><input type="number" id="downsample" name="downsample" value="2"></div>
                         <div><label>SNR (Sigma)</label><input type="number" id="snr" name="snr" value="3"></div>
                         <div><label>Limit (sec)</label><input type="number" id="cpulimit" name="cpulimit" value="120"></div>
@@ -3418,6 +3418,7 @@ async def solve_api(
     img_path = os.path.join(WORK_DIR, f"{sid}{orig_ext}")
     
     img_data = await file.read()
+    os.makedirs(WORK_DIR, exist_ok=True)
     with open(img_path, "wb") as f:
         f.write(img_data)
     
@@ -3813,8 +3814,110 @@ async def solve_api(
         wcs_res = parse_wcs_and_annotate(base_path + ".wcs", float(actual_w), float(actual_h), custom_db=custom_db, is_astap=True)
         return wcs_res, p
 
+    # Asterion Web (7531) 実行用の共通関数 (新規追加)
+    def execute_solve_asterion(p_ra, p_dec, p_radius):
+        import urllib.parse
+        import urllib.error
+
+        asterion_base_url = "http://127.0.0.1:7531"
+        base_path = os.path.splitext(img_path)[0]
+        wcs_path = base_path + ".wcs"
+        timeout_sec = int(actual_cpulimit) if actual_cpulimit else 120
+        req_name = orig_filename if orig_filename else os.path.basename(img_path)
+
+        ext_mime_map = {
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".tif": "image/tiff",
+            ".tiff": "image/tiff",
+            ".bmp": "image/bmp",
+            ".fits": "application/fits",
+            ".fit": "application/fits",
+            ".fts": "application/fits"
+        }
+        content_type = ext_mime_map.get(orig_ext, "application/octet-stream")
+
+        def run_single_asterion(use_hint):
+            params = {"name": req_name}
+            if use_hint and p_ra is not None and p_dec is not None:
+                params["ra"] = str(p_ra)
+                params["dec"] = str(p_dec)
+                if p_radius is not None:
+                    params["radius"] = str(p_radius)
+
+            solve_url = f"{asterion_base_url}/api/solve?{urllib.parse.urlencode(params)}"
+            log_i(f"Executing Asterion Web POST: {solve_url} (Content-Type={content_type}, timeout={timeout_sec}s)")
+            t0 = time.time()
+            try:
+                req = urllib.request.Request(
+                    solve_url,
+                    data=img_data,
+                    headers={"Content-Type": content_type},
+                    method="POST"
+                )
+                with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                    resp_body = resp.read().decode("utf-8", errors="ignore")
+                elapsed = time.time() - t0
+                log_i(f"Asterion Web /api/solve responded in {elapsed:.2f}s")
+                logger.info("=== Asterion Web /api/solve Response ===")
+                logger.info(resp_body[:2000])
+
+                data = json.loads(resp_body) if resp_body else {}
+                solve_id = data.get("id") if isinstance(data, dict) else None
+                if solve_id is None:
+                    msg = f"Asterion Web did not return a solution id. Response: {resp_body[:500]}"
+                    log_w(msg)
+                    return None, subprocess.CompletedProcess(args=[solve_url], returncode=1, stdout=resp_body, stderr=msg)
+
+                dl_url = f"{asterion_base_url}/api/download?{urllib.parse.urlencode({'id': str(solve_id), 'format': 'wcs'})}"
+                log_i(f"Fetching Asterion WCS: {dl_url}")
+                with urllib.request.urlopen(dl_url, timeout=timeout_sec) as wcs_resp:
+                    wcs_text = wcs_resp.read().decode("utf-8", errors="ignore")
+
+                if not wcs_text or not wcs_text.strip():
+                    msg = f"Asterion Web returned empty WCS data for id={solve_id}."
+                    log_w(msg)
+                    return None, subprocess.CompletedProcess(args=[dl_url], returncode=1, stdout=resp_body, stderr=msg)
+
+                with open(wcs_path, "w", encoding="utf-8") as fw:
+                    fw.write(wcs_text)
+
+                wcs_res = parse_wcs_and_annotate(wcs_path, float(actual_w), float(actual_h), custom_db=custom_db, is_astap=False)
+                if wcs_res:
+                    return wcs_res, subprocess.CompletedProcess(args=[solve_url], returncode=0, stdout=resp_body, stderr="")
+                else:
+                    msg = f"Failed to parse WCS returned by Asterion Web (id={solve_id})."
+                    log_w(msg)
+                    return None, subprocess.CompletedProcess(args=[dl_url], returncode=1, stdout=wcs_text[:500], stderr=msg)
+
+            except urllib.error.HTTPError as he:
+                elapsed = time.time() - t0
+                err_body = ""
+                try:
+                    err_body = he.read().decode("utf-8", errors="ignore")
+                except Exception:
+                    pass
+                msg = f"Asterion Web HTTP error {he.code} in {elapsed:.2f}s: {err_body[:500]}"
+                log_w(msg)
+                return None, subprocess.CompletedProcess(args=[solve_url], returncode=he.code, stdout="", stderr=msg)
+            except Exception as e:
+                elapsed = time.time() - t0
+                msg = f"Asterion Web request error in {elapsed:.2f}s: {str(e)}"
+                log_w(msg)
+                return None, subprocess.CompletedProcess(args=[solve_url], returncode=1, stdout="", stderr=msg)
+
+        has_hint = (p_ra is not None and p_dec is not None)
+        wcs_res, proc_res = run_single_asterion(has_hint)
+        if not wcs_res and has_hint:
+            log_i("Asterion Web hinted attempt failed. Retrying blind solve without coordinates...")
+            wcs_res, proc_res = run_single_asterion(False)
+        return wcs_res, proc_res
+
     # 選択されたソルバータイプに基づいて解決
-    if actual_solver_type == "astap":
+    if actual_solver_type == "asterion":
+        res, proc = execute_solve_asterion(actual_ra, actual_dec, actual_radius)
+    elif actual_solver_type == "astap":
         res, proc = execute_solve_astap(actual_ra, actual_dec, actual_radius)
         
         # 解決に失敗し、かつAIがONだった（絞り込まれていた）場合、AIを完全にスキップしてフォールバック実行
