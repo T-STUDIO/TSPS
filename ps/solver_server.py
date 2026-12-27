@@ -3864,7 +3864,8 @@ async def solve_api(
                 logger.info(resp_body[:2000])
 
                 data = json.loads(resp_body) if resp_body else {}
-                solve_id = data.get("id") if isinstance(data, dict) else None
+                download_info = data.get("download") if isinstance(data, dict) else None
+                solve_id = download_info.get("id") if isinstance(download_info, dict) else None
                 if solve_id is None:
                     msg = f"Asterion Web did not return a solution id. Response: {resp_body[:500]}"
                     log_w(msg)
