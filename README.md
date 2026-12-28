@@ -13,9 +13,20 @@ https://www.hnsky.org/astap.htm
 
 
 # TSPS
+
+Installers for Mac and Linux are provided. Simply run them to complete the installation.
+
+For Linux (all versions): install-linux.sh
+
+For Mac: install-mac.command
+
+Grant execution permissions to the file and double-click it to complete the process.
+
+Only follow the manual installation steps below if the above method does not work.
+
 Local Astrometry.net API web app
 
-Requires a local Astrometry.net.
+# Manual installation(If the installer could not be used)
 
 sudo apt install pipx
 
