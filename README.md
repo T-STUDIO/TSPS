@@ -14,6 +14,8 @@ https://www.hnsky.org/astap.htm
 
 # TSPS
 
+Local Astrometry.net API web app
+
 Installers for Mac and Linux are provided. Simply run them to complete the installation.
 
 For Linux (all versions): install-linux.sh
@@ -24,7 +26,6 @@ Grant execution permissions to the file and double-click it to complete the proc
 
 Only follow the manual installation steps below if the above method does not work.
 
-Local Astrometry.net API web app
 
 # Manual installation(If the installer could not be used)
 
