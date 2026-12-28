@@ -18,9 +18,13 @@ Local Astrometry.net API web app
 
 Installers for Mac and Linux are provided. Simply run them to complete the installation.
 
+
 For Linux (all versions): install-linux.sh
 
 For Mac: install-mac.command
+
+For Windows: install-windows.bat
+
 
 Grant execution permissions to the file and double-click it to complete the process.
 
