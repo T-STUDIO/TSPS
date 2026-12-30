@@ -12,7 +12,7 @@ sudo apt install -y sextractor || sudo apt install -y source-extractor
 https://www.hnsky.org/astap.htm
 
 
-# TSPS
+# How to install TSPS 
 
 Local Astrometry.net API web app
 
@@ -32,6 +32,8 @@ Only follow the manual installation steps below if the above method does not wor
 
 
 # Manual installation(If the installer could not be used)
+
+Please extract the `astro_db.zip` file into the `ps` folder.
 
 sudo apt install pipx
 
