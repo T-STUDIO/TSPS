@@ -1,4 +1,4 @@
-# Local Astrometry.net & ASTAP API Web App
+# Local Astrometry.net & ASTAP ＆ Asterion Solver API Web App
 
 Requires setting up Astrometry.net, sep, and ASTAP in a local environment.
 
@@ -6,6 +6,9 @@ Requires setting up Astrometry.net, sep, and ASTAP in a local environment.
 sudo apt install -y astrometry.net
 
 sudo apt install -y sextractor || sudo apt install -y source-extractor
+
+# Asterion Solver
+https://github.com/asterion-solver/asterion
 
 
 # ASTAP
@@ -16,7 +19,7 @@ https://www.hnsky.org/astap.htm
 
 Local Astrometry.net API web app
 
-Installers for Mac and Linux are provided. Simply run them to complete the installation.
+Installers for Mac and Linux and Windows are provided. Simply run them to complete the installation.
 
 
 For Linux (all versions): install-linux.sh
